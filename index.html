@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Rent vs Buy Calculator</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    margin: 0;
+    background: #f8f9fa;
+    color: #333;
+  }
+  .calculator {
+    max-width: 800px;
+    margin: 40px auto;
+    background: rgba(255, 255, 255, 0.95);
+    border-radius: 20px;
+    padding: 30px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+    backdrop-filter: blur(10px);
+  }
+  h2 {
+    text-align: center;
+    color: #4A7CFF;
+    margin-bottom: 20px;
+  }
+  label {
+    font-weight: 600;
+  }
+  input {
+    width: 100%;
+    padding: 10px;
+    margin: 5px 0 15px;
+    border-radius: 10px;
+    border: 1px solid #ddd;
+    font-size: 16px;
+  }
+  button {
+    background: #4A7CFF;
+    color: #fff;
+    border: none;
+    padding: 12px 20px;
+    border-radius: 10px;
+    font-size: 16px;
+    cursor: pointer;
+    transition: background 0.3s;
+  }
+  button:hover {
+    background: #356ae6;
+  }
+  .results {
+    margin-top: 20px;
+    font-size: 18px;
+    text-align: center;
+  }
+  canvas {
+    margin-top: 30px;
+  }
+</style>
+</head>
+<body>
+<div class="calculator">
+  <h2>Rent vs Buy Calculator</h2>
+  <label>Home Price (₹)</label>
+  <input type="number" id="homePrice" value="5000000" />
+
+  <label>Loan Tenure (Years)</label>
+  <input type="number" id="loanTenure" value="20" />
+
+  <label>Loan Interest Rate (%)</label>
+  <input type="number" id="interestRate" value="7" step="0.1" />
+
+  <label>Annual Property Appreciation (%)</label>
+  <input type="number" id="appreciation" value="5" step="0.1" />
+
+  <label>Annual Maintenance Cost (%)</label>
+  <input type="number" id="maintenance" value="1" step="0.1" />
+
+  <label>Monthly Rent (₹)</label>
+  <input type="number" id="monthlyRent" value="20000" />
+
+  <label>Annual Rent Increase (%)</label>
+  <input type="number" id="rentIncrease" value="5" step="0.1" />
+
+  <label>Time Horizon (Years)</label>
+  <input type="number" id="timeHorizon" value="10" />
+
+  <button onclick="calculate()">Compare</button>
+
+  <div class="results" id="results"></div>
+
+  <canvas id="comparisonChart"></canvas>
+</div>
+<script>
+function calculate() {
+  const homePrice = +document.getElementById('homePrice').value;
+  const loanTenure = +document.getElementById('loanTenure').value;
+  const interestRate = +document.getElementById('interestRate').value / 100;
+  const appreciation = +document.getElementById('appreciation').value / 100;
+  const maintenance = +document.getElementById('maintenance').value / 100;
+  const monthlyRent = +document.getElementById('monthlyRent').value;
+  const rentIncrease = +document.getElementById('rentIncrease').value / 100;
+  const timeHorizon = +document.getElementById('timeHorizon').value;
+
+  const monthlyInterestRate = interestRate / 12;
+  const numPayments = loanTenure * 12;
+  const emi = homePrice * monthlyInterestRate / (1 - Math.pow(1 + monthlyInterestRate, -numPayments));
+
+  let totalRent = 0;
+  let currentRent = monthlyRent;
+  const rentData = [];
+  const buyData = [];
+  for (let i = 0; i < timeHorizon; i++) {
+    totalRent += currentRent * 12;
+    rentData.push(totalRent);
+    currentRent *= (1 + rentIncrease);
+    const propertyValue = homePrice * Math.pow(1 + appreciation, i + 1);
+    const totalMaintenance = homePrice * maintenance * (i + 1);
+    const totalLoanPaid = emi * Math.min((i + 1) * 12, numPayments);
+    buyData.push(totalLoanPaid + totalMaintenance - (propertyValue - homePrice));
+  }
+
+  const propertyValueFinal = homePrice * Math.pow(1 + appreciation, timeHorizon);
+  const totalMaintenanceFinal = homePrice * maintenance * timeHorizon;
+  const totalLoanPaidFinal = emi * Math.min(timeHorizon * 12, numPayments);
+  let buyCost = totalLoanPaidFinal + totalMaintenanceFinal - (propertyValueFinal - homePrice);
+
+  const verdict = buyCost < totalRent ? "Buying is better" : "Renting is better";
+
+  document.getElementById('results').innerHTML = 
+    `Total Rent Paid: ₹${totalRent.toLocaleString('en-IN')}<br>
+     Total Buy Cost (Net): ₹${buyCost.toLocaleString('en-IN')}<br>
+     <strong>${verdict}</strong>`;
+
+  const ctx = document.getElementById('comparisonChart').getContext('2d');
+  if (window.chartInstance) window.chartInstance.destroy();
+  window.chartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: Array.from({ length: timeHorizon }, (_, i) => `Year ${i + 1}`),
+      datasets: [
+        {
+          label: 'Cumulative Rent Cost (₹)',
+          data: rentData,
+          borderColor: '#FF6384',
+          backgroundColor: 'rgba(255, 99, 132, 0.2)',
+          fill: true,
+          tension: 0.3
+        },
+        {
+          label: 'Cumulative Buy Cost (₹)',
+          data: buyData,
+          borderColor: '#4A7CFF',
+          backgroundColor: 'rgba(74, 124, 255, 0.2)',
+          fill: true,
+          tension: 0.3
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: true } }
+    }
+  });
+}
+
+// Run calculation immediately when page loads
+window.onload = calculate;
+</script>
+</body>
+</html>
